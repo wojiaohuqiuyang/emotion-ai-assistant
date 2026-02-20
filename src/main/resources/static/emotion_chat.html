@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>情感咨询助手 · 多轮对话版（可调高度）</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+        body {
+            background: #f5f7fa;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 20px;
+        }
+        .container {
+            width: 800px;
+            max-width: 100%;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+            font-weight: 600;
+        }
+        .header p {
+            margin: 8px 0 0;
+            opacity: 0.9;
+        }
+        .auth-section {
+            background: #f0f3ff;
+            padding: 20px 30px;
+            border-bottom: 1px solid #e0e7ff;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+        }
+        .auth-section input {
+            padding: 10px 15px;
+            border: 2px solid #e0e7ff;
+            border-radius: 40px;
+            font-size: 14px;
+            outline: none;
+            width: 180px;
+        }
+        .auth-section button {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .auth-section button:hover {
+            background: #5a67d8;
+        }
+        .auth-section .logout-btn {
+            background: #a0aec0;
+            margin-left: auto;
+        }
+        .auth-section .logout-btn:hover {
+            background: #718096;
+        }
+        .auth-message {
+            color: #e53e3e;
+            font-size: 14px;
+            width: 100%;
+            text-align: center;
+        }
+        .chat-area {
+            padding: 30px;
+            border-bottom: 1px solid #eef2f6;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        #questionInput {
+            flex: 1;
+            padding: 14px 18px;
+            border: 2px solid #e0e7ff;
+            border-radius: 40px;
+            font-size: 16px;
+            outline: none;
+            transition: 0.2s;
+        }
+        #questionInput:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+        }
+        #askBtn {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            padding: 14px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #askBtn:hover {
+            background: #5a67d8;
+        }
+        #askBtn:disabled {
+            background: #a0aec0;
+            cursor: not-allowed;
+        }
+        .reply-box {
+            background: #f8faff;
+            border-radius: 20px;
+            padding: 20px;
+            border: 1px solid #e0e7ff;
+        }
+        .reply-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .reply-content {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #2d3748;
+            white-space: pre-wrap;
+        }
+        .category-tag {
+            display: inline-block;
+            background: #e9d8fd;
+            color: #6b46c1;
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-size: 14px;
+            font-weight: 500;
+            margin-top: 12px;
+        }
+        .history-section {
+            padding: 30px;
+            background: #f9fafc;
+        }
+        .history-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-height: 500px;
+            overflow-y: auto;
+            padding-right: 6px;
+        }
+
+        /* 会话分组样式 */
+        .session-group {
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            margin-bottom: 16px;
+            overflow: visible;            /* 必须为 visible 或 auto，不能 hidden */
+            background: white;
+        }
+        .session-header {
+            padding: 16px;
+            background: #f8fafc;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.2s;
+        }
+        .session-header:hover {
+            background: #edf2f7;
+        }
+        .session-header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+        }
+        .session-icon {
+            font-size: 20px;
+            color: #667eea;
+        }
+        .session-title {
+            font-weight: 600;
+            color: #2d3748;
+        }
+        .session-meta {
+            color: #718096;
+            font-size: 14px;
+            display: flex;
+            gap: 16px;
+        }
+        .session-badge {
+            background: #e2e8f0;
+            padding: 2px 10px;
+            border-radius: 30px;
+            font-size: 12px;
+            color: #4a5568;
+        }
+        .session-arrow {
+            transition: transform 0.3s;
+            font-size: 18px;
+            color: #a0aec0;
+            margin-right: 10px;
+        }
+        .session-arrow.expanded {
+            transform: rotate(90deg);
+        }
+        .session-content {
+            display: none;
+            padding: 16px;
+            border-top: 1px solid #e2e8f0;
+            background: white;
+            height: 300px;                /* 固定高度，保证滚动条 */
+            overflow: auto;               /* 内容超出时滚动 */
+            resize: vertical;              /* 允许垂直调整 */
+            min-height: 150px;
+            max-height: 600px;
+            box-sizing: border-box;        /* 让 padding 包含在高度内 */
+        }
+        .session-content.expanded {
+            display: block;
+        }
+        .session-item {
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .session-item:last-child {
+            border-bottom: none;
+        }
+        .session-item-question {
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 8px;
+            background: #f0f3ff;
+            padding: 10px;
+            border-radius: 12px;
+        }
+        .session-item-answer {
+            color: #4a5568;
+            margin-left: 16px;
+            padding: 10px;
+            background: #f9fafc;
+            border-radius: 12px;
+        }
+        .session-item-meta {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            margin-top: 8px;
+            gap: 8px;
+        }
+        .session-item-time {
+            font-size: 12px;
+            color: #a0aec0;
+        }
+        .session-item-delete {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #e53e3e;
+            font-size: 14px;
+            padding: 4px 8px;
+            border-radius: 20px;
+            transition: background 0.2s;
+        }
+        .session-item-delete:hover {
+            background: #fed7d7;
+        }
+
+        /* 继续对话按钮 */
+        .continue-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            padding: 6px 14px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-left: 12px;
+            white-space: nowrap;
+        }
+        .continue-btn:hover {
+            background: #5a67d8;
+        }
+
+        .loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+        .error-message {
+            color: #e53e3e;
+            background: #fff5f5;
+            border-radius: 12px;
+            padding: 12px;
+            margin-top: 12px;
+            border: 1px solid #fc8181;
+        }
+        .hidden {
+            display: none !important;
+        }
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        #newChatBtn {
+            background: #a0aec0;
+            color: white;
+            border: none;
+            border-radius: 40px;
+            padding: 8px 16px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        #newChatBtn:hover {
+            background: #718096;
+        }
+        .active-session {
+            border-left: 4px solid #38b2ac;
+            background-color: #e6fffa;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>💬 情感咨询助手 · 多轮对话版</h1>
+        <p>点击“继续对话”可回到历史会话继续聊天</p>
+    </div>
+
+    <!-- 登录/注册区域 -->
+    <div id="authSection" class="auth-section">
+        <input type="text" id="username" placeholder="用户名" />
+        <input type="password" id="password" placeholder="密码" />
+        <button id="loginBtn">登录</button>
+        <button id="registerBtn">注册</button>
+        <div id="authMessage" class="auth-message"></div>
+    </div>
+
+    <!-- 已登录信息栏 -->
+    <div id="userInfo" class="auth-section hidden">
+        <span>当前用户：<span id="currentUser"></span></span>
+        <button id="logoutBtn" class="logout-btn">退出登录</button>
+    </div>
+
+    <!-- 主功能区域 -->
+    <div id="mainArea" class="hidden">
+        <!-- 提问区域 -->
+        <div class="chat-area">
+            <div class="toolbar">
+                <button id="newChatBtn">➕ 新对话</button>
+                <span id="currentSessionHint" style="color: #718096; font-size: 13px;"></span>
+            </div>
+            <div class="input-group">
+                <input type="text" id="questionInput" placeholder="输入你的问题..." autocomplete="off">
+                <button id="askBtn">发送</button>
+            </div>
+
+            <div class="reply-box" id="replyBox" style="display: none;">
+                <div class="reply-label">🤖 小助手的回复</div>
+                <div class="reply-content" id="replyContent"></div>
+                <div class="category-tag" id="categoryTag"></div>
+            </div>
+            <div id="errorMsg" class="error-message" style="display: none;"></div>
+        </div>
+
+        <!-- 历史记录区域 -->
+        <div class="history-section">
+            <div class="history-title">
+                <span>📋 历史对话</span>
+                <button id="refreshBtn" style="background: none; border: none; cursor: pointer; font-size: 16px;">🔄</button>
+            </div>
+            <div id="historyList" class="history-list">
+                <div style="text-align: center; color: #a0aec0; padding: 20px;">加载中...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 后端 API 地址
+    const API_BASE = 'http://localhost:8080';
+
+    // Token 存储键名
+    const ACCESS_TOKEN_KEY = 'access_token';
+    const REFRESH_TOKEN_KEY = 'refresh_token';
+    const USERNAME_KEY = 'emotion_ai_username';
+
+    // 当前会话ID
+    let currentSessionId = null;
+
+    // 全局变量，用于防止并发刷新
+    let isRefreshing = false;
+    let refreshSubscribers = [];
+
+    function subscribeTokenRefresh(cb) { refreshSubscribers.push(cb); }
+    function onRefreshed(newToken) {
+        refreshSubscribers.forEach(cb => cb(newToken));
+        refreshSubscribers = [];
+    }
+
+    // 封装带认证的请求函数
+    async function fetchWithAuth(url, options = {}) {
+        let accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+        options.headers = {
+            ...options.headers,
+            'Content-Type': 'application/json',
+            'Authorization': accessToken ? `Bearer ${accessToken}` : ''
+        };
+
+        let response = await fetch(url, options);
+
+        if (response.status === 401 && !url.includes('/auth/refresh')) {
+            const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+            if (!refreshToken) {
+                logout();
+                throw new Error('登录已过期，请重新登录');
+            }
+
+            if (isRefreshing) {
+                return new Promise((resolve, reject) => {
+                    subscribeTokenRefresh(async (newToken) => {
+                        options.headers['Authorization'] = `Bearer ${newToken}`;
+                        try {
+                            const retryResponse = await fetch(url, options);
+                            resolve(retryResponse);
+                        } catch (err) {
+                            reject(err);
+                        }
+                    });
+                });
+            } else {
+                isRefreshing = true;
+                try {
+                    const newTokens = await refreshAccessToken(refreshToken);
+                    localStorage.setItem(ACCESS_TOKEN_KEY, newTokens.accessToken);
+                    if (newTokens.refreshToken) {
+                        localStorage.setItem(REFRESH_TOKEN_KEY, newTokens.refreshToken);
+                    }
+                    onRefreshed(newTokens.accessToken);
+                    options.headers['Authorization'] = `Bearer ${newTokens.accessToken}`;
+                    return await fetch(url, options);
+                } catch (refreshError) {
+                    console.error('刷新 token 失败', refreshError);
+                    logout();
+                    throw new Error('登录已过期，请重新登录');
+                } finally {
+                    isRefreshing = false;
+                }
+            }
+        }
+
+        return response;
+    }
+
+    async function refreshAccessToken(refreshToken) {
+        const response = await fetch(`${API_BASE}/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken })
+        });
+        if (!response.ok) throw new Error('刷新失败');
+        const result = await response.json();
+        if (result.code === 200) return result.data;
+        else throw new Error(result.msg || '刷新失败');
+    }
+
+    async function logout() {
+        const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+        if (refreshToken) {
+            try {
+                await fetch(`${API_BASE}/auth/logout`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refreshToken })
+                });
+            } catch (err) { console.error('登出调用失败', err); }
+        }
+        localStorage.removeItem(ACCESS_TOKEN_KEY);
+        localStorage.removeItem(REFRESH_TOKEN_KEY);
+        localStorage.removeItem(USERNAME_KEY);
+        checkLogin();
+    }
+
+    function checkLogin() {
+        const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+        const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+        const username = localStorage.getItem(USERNAME_KEY);
+        if (accessToken && refreshToken && username) {
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('userInfo').classList.remove('hidden');
+            document.getElementById('mainArea').classList.remove('hidden');
+            document.getElementById('currentUser').textContent = username;
+            loadHistory();
+        } else {
+            document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('userInfo').classList.add('hidden');
+            document.getElementById('mainArea').classList.add('hidden');
+        }
+    }
+
+    async function login() {
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value.trim();
+        if (!username || !password) {
+            setAuthMessage('用户名和密码不能为空');
+            return;
+        }
+        clearAuthMessage();
+        try {
+            const res = await fetch(`${API_BASE}/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const result = await res.json();
+            if (res.ok && result.code === 200) {
+                const { accessToken, refreshToken } = result.data;
+                localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+                localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+                localStorage.setItem(USERNAME_KEY, username);
+                currentSessionId = null;
+                checkLogin();
+            } else {
+                setAuthMessage(result.msg || '登录失败');
+            }
+        } catch (err) {
+            setAuthMessage('网络错误：' + err.message);
+        }
+    }
+
+    async function register() {
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value.trim();
+        if (!username || !password) {
+            setAuthMessage('用户名和密码不能为空');
+            return;
+        }
+        clearAuthMessage();
+        try {
+            const res = await fetch(`${API_BASE}/auth/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const result = await res.json();
+            if (res.ok && result.code === 200) {
+                setAuthMessage('注册成功，请登录', false);
+                document.getElementById('username').value = '';
+                document.getElementById('password').value = '';
+            } else {
+                setAuthMessage(result.msg || '注册失败');
+            }
+        } catch (err) {
+            setAuthMessage('网络错误：' + err.message);
+        }
+    }
+
+    async function loadHistory() {
+        try {
+            const res = await fetchWithAuth(`${API_BASE}/api/emotion/history?page=0&size=20`);
+            if (!res) return;
+            const result = await res.json();
+            if (result.code === 200) {
+                renderHistory(result.data);
+            } else {
+                showError('加载历史失败：' + (result.msg || '未知错误'));
+            }
+        } catch (err) {
+            showError('加载历史记录失败：' + err.message);
+            document.getElementById('historyList').innerHTML = `<div style="color: #e53e3e; text-align: center;">加载失败，请检查网络</div>`;
+        }
+    }
+
+    // ---------- 渲染历史记录（支持继续对话） ----------
+    function renderHistory(questions) {
+        const historyList = document.getElementById('historyList');
+        if (!questions || questions.length === 0) {
+            historyList.innerHTML = `<div style="text-align: center; color: #a0aec0; padding: 20px;">暂无对话记录</div>`;
+            return;
+        }
+
+        // 1. 按 sessionId 分组
+        const groups = {};
+        questions.forEach(q => {
+            const sessionId = q.sessionId || 'default';
+            if (!groups[sessionId]) {
+                groups[sessionId] = {
+                    sessionId: sessionId,
+                    items: [],
+                    createdAt: q.createdAt
+                };
+            }
+            groups[sessionId].items.push(q);
+        });
+
+        // 2. 对每个组内的问答按时间正序排列
+        Object.values(groups).forEach(group => {
+            group.items.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+        });
+
+        // 3. 按最后更新时间倒序排序
+        const sortedGroups = Object.values(groups).sort((a, b) => {
+            const aLast = new Date(a.items[a.items.length - 1].createdAt);
+            const bLast = new Date(b.items[b.items.length - 1].createdAt);
+            return bLast - aLast;
+        });
+
+        // 4. 渲染
+        let html = '';
+        for (let g = 0; g < sortedGroups.length; g++) {
+            const group = sortedGroups[g];
+            const sessionIdShort = group.sessionId === 'default' ? '未分组' : group.sessionId.substring(0, 8) + '...';
+            const startDate = new Date(group.createdAt).toLocaleString('zh-CN', {
+                hour12: false,
+                month: 'numeric',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            const msgCount = group.items.length;
+            const lastMsg = group.items[group.items.length - 1].question.substring(0, 30) + '...';
+
+            // 生成会话内每个问答项的 HTML
+            let itemsHtml = '';
+            for (let i = 0; i < group.items.length; i++) {
+                const item = group.items[i];
+                const itemDate = new Date(item.createdAt).toLocaleString('zh-CN', {
+                    hour12: false,
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+                itemsHtml += `
+                    <div class="session-item" data-id="${item.id}">
+                        <div class="session-item-question">❓ ${escapeHtml(item.question)}</div>
+                        <div class="session-item-answer">💡 ${escapeHtml(item.answer)}</div>
+                        <div class="session-item-meta">
+                            <span class="session-item-time">${itemDate}</span>
+                            <button class="session-item-delete" onclick="deleteQuestion(${item.id})" title="删除本条">🗑️</button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const isActive = (currentSessionId === group.sessionId);
+            const activeClass = isActive ? 'active-session' : '';
+
+            html += `
+                <div class="session-group ${activeClass}" data-session="${group.sessionId}">
+                    <div class="session-header" onclick="toggleSession(event, this)">
+                        <div class="session-header-left">
+                            <span class="session-icon">💬</span>
+                            <span class="session-title">对话 ${sessionIdShort}</span>
+                            <span class="session-meta">
+                                <span>📅 ${startDate}</span>
+                                <span class="session-badge">${msgCount} 条消息</span>
+                                <span>🕒 最后：${escapeHtml(lastMsg)}</span>
+                            </span>
+                        </div>
+                        <div style="display: flex; align-items: center;">
+                            <button class="continue-btn" onclick="continueSession('${group.sessionId}', event)">继续对话</button>
+                            <span class="session-arrow">▶</span>
+                        </div>
+                    </div>
+                    <div class="session-content" id="session-content-${g}">
+                        ${itemsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        historyList.innerHTML = html;
+        updateCurrentSessionHint();
+    }
+
+    // 折叠/展开会话（通过点击头部除按钮外的区域触发）
+    window.toggleSession = function(event, header) {
+        // 如果点击的是继续按钮或其子元素，不触发折叠
+        if (event.target.closest('.continue-btn')) {
+            return;
+        }
+        const group = header.closest('.session-group');
+        const content = group.querySelector('.session-content');
+        const arrow = header.querySelector('.session-arrow');
+        content.classList.toggle('expanded');
+        arrow.classList.toggle('expanded');
+    };
+
+    // 继续对话：加载指定会话
+    window.continueSession = function(sessionId, event) {
+        event.stopPropagation(); // 防止触发父元素的 toggleSession
+        currentSessionId = sessionId;
+        updateCurrentSessionHint();
+        // 高亮当前会话
+        document.querySelectorAll('.session-group').forEach(group => {
+            group.classList.remove('active-session');
+        });
+        const activeGroup = document.querySelector(`.session-group[data-session="${sessionId}"]`);
+        if (activeGroup) {
+            activeGroup.classList.add('active-session');
+            // 可选：自动滚动到该会话
+            activeGroup.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        // 清空回复框，聚焦输入框
+        document.getElementById('replyBox').style.display = 'none';
+        document.getElementById('questionInput').focus();
+        showError(`已切换到对话 ${sessionId.substring(0,8)}...，现在可以继续提问`);
+        setTimeout(hideError, 3000);
+    };
+
+    // 更新当前会话提示
+    function updateCurrentSessionHint() {
+        const hint = document.getElementById('currentSessionHint');
+        if (currentSessionId) {
+            hint.textContent = `当前对话: ${currentSessionId.substring(0,8)}...`;
+        } else {
+            hint.textContent = '当前对话: 新对话';
+        }
+    }
+
+    async function askQuestion() {
+        const question = document.getElementById('questionInput').value.trim();
+        if (!question) {
+            showError('请输入问题');
+            return;
+        }
+
+        hideError();
+        const askBtn = document.getElementById('askBtn');
+        askBtn.disabled = true;
+        askBtn.textContent = '发送中...';
+
+        try {
+            const requestBody = {
+                question: question,
+                sessionId: currentSessionId
+            };
+
+            const res = await fetchWithAuth(`${API_BASE}/api/emotion/ask`, {
+                method: 'POST',
+                body: JSON.stringify(requestBody)
+            });
+            const result = await res.json();
+            if (result.code === 200) {
+                const answer = result.data.answer;
+                const newSessionId = result.data.sessionId;
+
+                document.getElementById('replyContent').textContent = answer || '（无回复）';
+                document.getElementById('categoryTag').textContent = '';
+                document.getElementById('replyBox').style.display = 'block';
+
+                currentSessionId = newSessionId;
+                document.getElementById('questionInput').value = '';
+
+                await loadHistory();
+            } else {
+                showError('请求失败：' + (result.msg || '未知错误'));
+            }
+        } catch (err) {
+            showError('请求失败：' + err.message);
+        } finally {
+            askBtn.disabled = false;
+            askBtn.textContent = '发送';
+        }
+    }
+
+    function newChat() {
+        currentSessionId = null;
+        document.getElementById('replyBox').style.display = 'none';
+        document.getElementById('replyContent').textContent = '';
+        document.getElementById('questionInput').value = '';
+        updateCurrentSessionHint();
+        // 移除所有高亮
+        document.querySelectorAll('.session-group').forEach(group => {
+            group.classList.remove('active-session');
+        });
+        showError('已开启新对话，历史记录不会消失。');
+        setTimeout(hideError, 3000);
+    }
+
+    window.deleteQuestion = async function(id) {
+        if (!confirm('确定要删除这条记录吗？')) return;
+        try {
+            const res = await fetchWithAuth(`${API_BASE}/api/emotion/history/${id}`, {
+                method: 'DELETE'
+            });
+            const result = await res.json();
+            if (result.code === 200) {
+                await loadHistory();
+            } else {
+                alert('删除失败：' + (result.msg || '未知错误'));
+            }
+        } catch (err) {
+            alert('删除请求出错：' + err.message);
+        }
+    };
+
+    // 辅助函数
+    function setAuthMessage(msg, isError = true) {
+        const authMessage = document.getElementById('authMessage');
+        authMessage.textContent = msg;
+        authMessage.style.color = isError ? '#e53e3e' : '#38a169';
+    }
+    function clearAuthMessage() { document.getElementById('authMessage').textContent = ''; }
+    function showError(msg) {
+        const errorMsg = document.getElementById('errorMsg');
+        errorMsg.style.display = 'block';
+        errorMsg.textContent = msg;
+    }
+    function hideError() { document.getElementById('errorMsg').style.display = 'none'; }
+    function escapeHtml(unsafe) {
+        if (!unsafe) return '';
+        return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    // 初始化事件绑定
+    document.getElementById('loginBtn').addEventListener('click', login);
+    document.getElementById('registerBtn').addEventListener('click', register);
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+    document.getElementById('askBtn').addEventListener('click', askQuestion);
+    document.getElementById('refreshBtn').addEventListener('click', loadHistory);
+    document.getElementById('questionInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') askQuestion();
+    });
+    document.getElementById('newChatBtn').addEventListener('click', newChat);
+
+    checkLogin();
+</script>
+</body>
+</html>
