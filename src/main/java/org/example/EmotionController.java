@@ -3,6 +3,7 @@ package org.example;
 import org.example.dto.ChatRequest;
 import org.example.dto.Message;
 import org.example.dto.Result;
+import org.example.service.ChatCacheService;
 import org.example.service.RAGEnhancedAIService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
@@ -28,6 +29,8 @@ public class EmotionController {
 
     @Autowired
     private UserRepository userRepository;
+    @Autowired
+    private ChatCacheService chatCacheService;
 
     private String getCurrentUsername() {
         Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
@@ -48,25 +51,25 @@ public class EmotionController {
             sessionId = UUID.randomUUID().toString();
         }
 
-        // 2. 获取用户实体
+        // 2. 获取用户实体（用于后续保存到数据库）
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("用户不存在"));
 
-        // 3. 查询该会话下的历史消息（按时间升序，取最近10条）
-        List<Question> history = questionRepository.findByUserAndSessionIdOrderByCreatedAtAsc(user, sessionId)
-                .stream().limit(10).collect(Collectors.toList());
+        // 3. 从 Redis 获取该会话的最近历史消息（已按时间从旧到新排序）
+        List<Message> history = chatCacheService.getRecentMessages(sessionId);
 
-        // 4. 构造消息列表（用于传递给 RAG 服务作为上下文）
-        List<Message> messages = new ArrayList<>();
-        for (Question q : history) {
-            messages.add(new Message("user", q.getQuestion()));
-            messages.add(new Message("assistant", q.getAnswer()));
-        }
+        // 4. 调用 RAG 增强服务获取 AI 回复（传入历史消息）
+        String answer = ragEnhancedAIService.generateResponse(user.getId().toString(), question, history);
 
-        // 5. 调用 RAG 增强服务获取 AI 回复（传入用户ID、问题、历史消息）
-        String answer = ragEnhancedAIService.generateResponse(user.getId().toString(), question, messages);
+        // 5. 构造本次对话的两条消息
+        Message userMsg = new Message("user", question);
+        Message aiMsg = new Message("assistant", answer);
 
-        // 6. 保存本次问答到数据库
+        // 6. 存入 Redis 缓存
+        chatCacheService.saveMessage(sessionId, userMsg);
+        chatCacheService.saveMessage(sessionId, aiMsg);
+
+        // 7. 保存本次问答到数据库（持久化）
         Question q = new Question();
         q.setUser(user);
         q.setSessionId(sessionId);
@@ -75,7 +78,7 @@ public class EmotionController {
         q.setCreatedAt(LocalDateTime.now());
         questionRepository.save(q);
 
-        // 7. 返回答案和 sessionId
+        // 8. 返回答案和 sessionId
         Map<String, Object> data = new HashMap<>();
         data.put("answer", answer);
         data.put("sessionId", sessionId);
